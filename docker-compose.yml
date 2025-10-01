@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:16
+    container_name: task_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: task-management
+    ports: ["5432:5432"]
+    volumes: ["dbdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d task-management"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  api:
+    build: .
+    container_name: task_api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/task-management  # ← DİKKAT: host = db
+      NODE_ENV: production
+      GLOBAL_PREFIX: /api
+      SWAGGER_PATH: docs
+      TYPEORM_SYNC: "true"   # ilk kurulumda true; tablolar oluşunca false yap
+      JWT_SECRET: supersecret123
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+  pgadmin:
+   image: dpage/pgadmin4:8
+   container_name: task_pgadmin
+   environment:
+    PGADMIN_DEFAULT_EMAIL: admin@example.com   # ← noktalı alan adı kullan
+    PGADMIN_DEFAULT_PASSWORD: admin12345
+    # İsteğe bağlı: deliverability kontrolünü tamamen kapatmak istersen:
+    PGADMIN_CONFIG_CHECK_EMAIL_DELIVERABILITY: 'False'
+   ports:
+    - "5050:80"
+   depends_on:
+    - db
+volumes:
+  dbdata:
